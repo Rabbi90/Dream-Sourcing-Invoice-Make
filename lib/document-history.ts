@@ -4,7 +4,7 @@ export type { DocumentSnapshot } from "./document-schema";
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
 export type HistorySummary = {
   id: string; createdAt: string; filename: string; company: string;
-  billNo: string; challanNo: string; docType: DocumentSnapshot["docType"];
+  billNo: string; challanNo: string; po?: string; docType: DocumentSnapshot["docType"];
   templateName: string; total: number; pageCount: number; sourceId?: string; deletedAt?: string;
 };
 export type HistoryEntry = HistorySummary & { snapshot: DocumentSnapshot; pdfBase64: string };
@@ -71,7 +71,7 @@ export function paginateHistory(entries: HistorySummary[], requestedPage: number
     if (Boolean(entry.deletedAt) !== (filters.view === "trash")) return false;
     if (filters.docType !== "all" && entry.docType !== filters.docType) return false;
     const saved = Date.parse(entry.createdAt);
-    return saved >= from && saved < until && (!query || [entry.company, entry.billNo, entry.challanNo, entry.templateName].some(value => value.toLocaleLowerCase("en").includes(query)));
+    return saved >= from && saved < until && (!query || [entry.company, entry.billNo, entry.challanNo, entry.po ?? "", entry.templateName].some(value => value.toLocaleLowerCase("en").includes(query)));
   }).sort((a, b) => {
     let comparison = 0;
     if (filters.sort === "newest" || filters.sort === "oldest") comparison = a.createdAt.localeCompare(b.createdAt) * (filters.sort === "newest" ? -1 : 1);

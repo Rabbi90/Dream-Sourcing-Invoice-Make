@@ -123,6 +123,6 @@ function PageContent(p: DocumentProps & { rows: number[]; widths?: number[]; fin
       </table>
       {p.finalPage && p.template.showTerms && p.template.terms?.trim() && <section className="document-terms"><h3>CONDITION:</h3><TermsContent value={p.template.terms} /></section>}
     </div>
-    <div className="signatures"><div className="signature-slot"><span>Receiver’s Signature</span></div><div className="signature-slot authorized-signature-slot">{(showStamp||showSignature)&&<div className="signature-artwork" aria-hidden="true">{showStamp&&<Image className="company-stamp" src="/dream-sourcing-stamp-transparent.png" alt="" width={122} height={105} unoptimized/>}{showSignature&&<Image className="handwritten-signature" src="/authorized-signature-transparent.png" alt="" width={300} height={80} unoptimized/>}</div>}<span>Authorized Signature</span></div></div>
+    <div className="signatures"><div className="signature-slot"><span>Receiver’s Signature</span></div><div className="signature-slot authorized-signature-slot">{(showStamp||showSignature)&&<div className="signature-artwork" aria-hidden="true">{showStamp&&<Image className="company-stamp" src="/dream-sourcing-stamp-transparent.png" alt="" width={122} height={105} loading="eager" unoptimized/>}{showSignature&&<Image className="handwritten-signature" src="/authorized-signature-transparent.png" alt="" width={300} height={80} loading="eager" unoptimized/>}</div>}<span>Authorized Signature</span></div></div>
   </div>;
 }

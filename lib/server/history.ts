@@ -15,9 +15,27 @@ export async function getHistoryEntry(id: string): Promise<HistoryEntry> {
   if (!entry) throw new RequestError(404, "Saved document not found.");
   return entry.value;
 }
+// Documents saved before PO / reference was indexed get it from their snapshot
+// once; the updated index is stored so later reads stay a single record read.
+async function withReferences(index: { value: HistorySummary[]; etag: string } | null) {
+  if (!index) return [];
+  const missing = index.value.filter(entry => entry.po === undefined);
+  if (!missing.length) return index.value;
+  const references = new Map<string, string>();
+  for (let start = 0; start < missing.length; start += 20) {
+    await Promise.all(missing.slice(start, start + 20).map(async entry => {
+      const record = await readRecord<HistoryEntry>(entryKey(entry.id));
+      references.set(entry.id, record?.value.snapshot?.po?.trim() ?? "");
+    }));
+  }
+  const updated = index.value.map(entry => entry.po === undefined ? { ...entry, po: references.get(entry.id) ?? "" } : entry);
+  // Best effort: if another save changed the index meanwhile, the backfill runs again next time.
+  await writeRecord(indexKey, updated, index.etag).catch(() => false);
+  return updated;
+}
 export async function getHistoryPage(page = 1, filters: Partial<HistoryFilters> = {}) {
   const index = await readRecord<HistorySummary[]>(indexKey);
-  return paginateHistory(index?.value ?? [], page, filters.pageSize ?? 10, filters);
+  return paginateHistory(await withReferences(index), page, filters.pageSize ?? 10, filters);
 }
 export async function setHistoryTrash(ids: string[], trash: boolean) {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -44,7 +62,7 @@ export async function saveHistory(snapshot: DocumentSnapshot, pdfBase64: string,
   const subtotal = snapshot.lines.reduce((sum, row) => sum + row.qty * row.price, 0);
   const summary: HistorySummary = {
     id: randomUUID(), createdAt: new Date().toISOString(), filename: documentFilename(snapshot),
-    company: snapshot.company, billNo: snapshot.billNo, challanNo: snapshot.challanNo,
+    company: snapshot.company, billNo: snapshot.billNo, challanNo: snapshot.challanNo, po: snapshot.po.trim(),
     docType: snapshot.docType, templateName: snapshot.template.name,
     total: subtotal * (1 + snapshot.template.vatRate / 100), pageCount,
     ...(sourceId ? { sourceId } : {}),

@@ -6,6 +6,8 @@ import { deliveryAddressSchema, type DeliveryAddress, type Catalog } from "@/lib
 import { documentFilename, formatBangladeshTime, MAX_PDF_BYTES, type DocumentSnapshot, type HistorySummary } from "@/lib/document-history";
 import { documentSnapshotSchema } from "@/lib/document-schema";
 import { flushSync } from "react-dom";
+import type { ZodIssue } from "zod";
+import { ProductPicker } from "@/components/product-picker";
 import { TermsEditor } from "@/components/terms-editor";
 import { DocumentPages } from "@/components/document-pages";
 import { labels, money, sortProducts, type ColumnKey, type Product, type Line, type Template, type ProductSort, type WidthKey } from "@/lib/invoice-layout";
@@ -178,8 +180,10 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
  }
  async function generatePdf(){
   if(generationLock.current)return;
-  const parsed=documentSnapshotSchema.safeParse({billNo,challanNo,date,company,address,contact,po,docType,pageMode,template,lines});
-  if(!parsed.success){setNotice("Check the document date, company, document numbers and items. Quantities and prices must be non-negative, with at least one item.");return}
+  // The JSON round trip matches what the server receives and drops undefined
+  // fields, such as a column width cleared back to Auto while editing a template.
+  const parsed=documentSnapshotSchema.safeParse(JSON.parse(JSON.stringify({billNo,challanNo,date,company,address,contact,po,docType,pageMode,template,lines})));
+  if(!parsed.success){setNotice(snapshotProblem(parsed.error.issues));return}
   const snapshot=parsed.data;
   generationLock.current=true;
   setGenerating(true);
@@ -189,7 +193,7 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
    await document.fonts.ready;
-   await Promise.all(Array.from(document.images).map(img=>img.complete?Promise.resolve():new Promise<void>(resolve=>{img.addEventListener("load",()=>resolve(),{once:true});img.addEventListener("error",()=>resolve(),{once:true})})));
+   await documentImagesLoaded();
    const [{default:html2canvas},{jsPDF}]=await Promise.all([import("html2canvas"),import("jspdf")]);
    const deadline=performance.now()+5000;
    while(document.querySelector('[data-pagination-ready="false"]')){
@@ -201,6 +205,8 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
    const pages=Array.from(document.querySelectorAll<HTMLElement>(".paper[data-export-page]"));
    if(!pages.length)throw new Error("No document page found");
    const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+   // Share the history size limit across pages, leaving room for PDF structure.
+   const pageBudget=(MAX_PDF_BYTES-64*1024)/pages.length;
    for(let i=0;i<pages.length;i++){
     const table=pages[i].querySelector("table")!,body=pages[i].querySelector(".document-body")!;
     // Viewport coordinates are negative for pages scrolled above the window, so a
@@ -219,9 +225,9 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
      },
     });
     if(i>0)pdf.addPage("a4","portrait");
-    pdf.addImage(canvas.toDataURL("image/jpeg",.92),"JPEG",0,0,210,297,undefined,"FAST");
+    pdf.addImage(encodePage(canvas,pageBudget),"JPEG",0,0,210,297,undefined,"FAST");
    }
-   if(pdf.output("blob").size>MAX_PDF_BYTES)throw new Error("This PDF exceeds the 3 MB history limit. Generate fewer items at a time.");
+   if(pdf.output("blob").size>MAX_PDF_BYTES)throw new Error("This PDF exceeds the 3 MB history limit even at reduced image quality. Generate fewer items at a time.");
    const pdfBase64=pdf.output("datauristring").split(",")[1];
    const saved=await apiRequest<HistorySummary>("/api/history",{method:"POST",csrfToken:session.csrfToken,body:{snapshot,pdfBase64,pageCount:pages.length,...(savedDocument?{sourceId:savedDocument.id}:{})}});
    try{
@@ -248,7 +254,7 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
       <p className="address-help">Choose a saved address to edit it, or create a new one.</p>
      </div>
      <div className="field-grid two"><label>Company<Input value={company} onChange={e=>setCompany(e.target.value)}/></label><label>Contact person & phone<Input value={contact} onChange={e=>setContact(e.target.value)}/></label><label className="wide">Address<Textarea value={address} onChange={e=>setAddress(e.target.value)} rows={2}/></label></div>
-     <div className="section-head"><div><span>03</span><h2>Items</h2></div><select aria-label="Add from database (A–Z)" className="product-picker" defaultValue="" onChange={e=>{if(e.currentTarget.value==="")return;const p=dropdownProducts[Number(e.currentTarget.value)];if(p)setLines(v=>[...v,line(p)]);e.currentTarget.value=""}}><option value="">+ Add from database (A–Z)</option>{dropdownProducts.map((p,i)=><option value={i} key={p.id??i}>{p.name} — Tk {money(p.price)}</option>)}</select></div>
+     <div className="section-head"><div><span>03</span><h2>Items</h2></div><ProductPicker products={dropdownProducts} onPick={p=>setLines(v=>[...v,line(p)])}/></div>
      <div className="line-list">{lines.map((l,i)=><div className="line-card" key={l.rowId}><div className="line-title"><b>Item {i+1}</b><button aria-label="Remove item" onClick={()=>setLines(v=>v.filter(x=>x.rowId!==l.rowId))}><Trash2/></button></div><div className="field-grid two">
       {template.columns.includes("name")&&<Field label="Product" value={l.name} set={v=>setLine(l.rowId,"name",v)}/>}
       {template.columns.includes("code")&&<Field label="Product code" value={l.code} set={v=>setLine(l.rowId,"code",v)}/>}
@@ -290,6 +296,47 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
    </TabsContent>
   </Tabs>{generating&&<div className="pdf-progress no-print" role="status">Preparing and saving your PDF…</div>}{notice&&<div className="toast no-print" role="status" aria-live="polite"><span>{notice}</span><Link href="/history">View history</Link><button aria-label="Dismiss notification" onClick={()=>setNotice("")}>×</button></div>}
  </main>
+}
+// Stamp and signature images load lazily, so a final page far below the window
+// may never start loading. Force them to load and never wait indefinitely.
+async function documentImagesLoaded(){
+ const images=Array.from(document.querySelectorAll<HTMLImageElement>(".paginated-document img"));
+ images.forEach(img=>{if(img.loading==="lazy")img.loading="eager"});
+ const failed=()=>new Error("The letterhead, stamp or signature image did not load. Check your connection and try again.");
+ await Promise.all(images.map(img=>{
+  if(img.complete)return img.naturalWidth>0?Promise.resolve():Promise.reject(failed());
+  return new Promise<void>((resolve,reject)=>{
+   const timer=window.setTimeout(()=>reject(failed()),15000);
+   img.addEventListener("load",()=>{window.clearTimeout(timer);resolve()},{once:true});
+   img.addEventListener("error",()=>{window.clearTimeout(timer);reject(failed())},{once:true});
+  });
+ }));
+}
+// Keep each page within its share of the history limit: lower JPEG quality first,
+// then resolution, so long documents still save instead of failing at 3 MB.
+function encodePage(canvas:HTMLCanvasElement,limit:number){
+ let image="";
+ for(const scale of [1,.8,.65]){
+  let source=canvas;
+  if(scale<1){
+   source=document.createElement("canvas");source.width=Math.round(canvas.width*scale);source.height=Math.round(canvas.height*scale);
+   const context=source.getContext("2d")!;context.imageSmoothingQuality="high";context.drawImage(canvas,0,0,source.width,source.height);
+  }
+  for(const quality of [.92,.85,.78,.7]){image=source.toDataURL("image/jpeg",quality);if(image.length*.75<=limit)return image}
+ }
+ return image;
+}
+function snapshotProblem(issues:ZodIssue[]){
+ const [field,index,key]=issues[0]?.path??[];
+ if(field==="billNo")return "Enter the bill number.";
+ if(field==="challanNo")return "Enter the challan number.";
+ if(field==="date")return "Enter a valid document date.";
+ if(field==="company")return "Enter the company name in the delivery address.";
+ if(field==="address"||field==="contact"||field==="po")return "The address, contact or PO / reference is too long (up to 2,000 characters).";
+ if(field==="lines"&&typeof index==="number")return `Check item ${index+1}: ${key==="qty"?"quantity must be 0 or more":key==="price"?"unit price must be 0 or more":key==="name"?"the product name is too long (up to 200 characters)":"a value is too long"}.`;
+ if(field==="lines")return "Add at least one item.";
+ if(field==="template")return "The selected template has invalid settings. Open Templates, check its column widths and sizes, then save it again.";
+ return "Check the document details and try again.";
 }
 function Section({n,title}:{n:string;title:string}){return <div className="section-head"><div><span>{n}</span><h2>{title}</h2></div></div>}
 function Field({label,value,set}:{label:string;value:string;set:(v:string)=>void}){return <label>{label}<Input value={value} onChange={e=>set(e.target.value)}/></label>}

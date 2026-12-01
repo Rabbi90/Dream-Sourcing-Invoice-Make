@@ -69,3 +69,8 @@ test('download filenames use the correct number and cannot inject paths or heade
   assert.equal(documentFilename({ docType: 'both', billNo: 'DS/01', challanNo: 'Other' }), 'Dream-Sourcing-DS-01.pdf');
   assert.doesNotMatch(documentFilename({ docType: 'bill', billNo: '../"\r\n', challanNo: '' }), /["\r\n/\\]/);
 });
+test('search matches the PO / reference, including older entries saved without one', () => {
+  const rows = [summary('1', '2026-10-27T00:00:00Z', { po: 'PO-7781/SML' }), summary('2', '2026-10-27T00:00:00Z'), summary('3', '2026-10-27T00:00:00Z', { po: '' })];
+  assert.deepEqual(paginateHistory(rows, 1, 10, { q: 'po-7781' }).entries.map(row => row.id), ['1']);
+  assert.equal(paginateHistory(rows, 1, 10, { q: 'Acme' }).total, 3);
+});

@@ -34,7 +34,7 @@
 body{margin:0;background:var(--page);color:var(--text);font-family:"IBM Plex Sans Arabic",Arial,sans-serif;font-size:16px;line-height:1.55}
 input,textarea,select{font:inherit;color:var(--text)}
 label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--text-2)}
-select,.product-picker{height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;font-weight:400}
+select{height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;font-weight:400}
 input:focus,textarea:focus,select:focus{border-color:var(--brand)!important;box-shadow:0 0 0 3px rgb(23 63 122 / 12%);outline:none}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand);cursor:pointer}
 /* Signature: ledger figures. Money and document numbers set in mono, tabular. */
@@ -98,7 +98,22 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand);cursor:poi
 .address-actions .address-delete{margin-left:auto;color:var(--danger);background:var(--surface)}
 .address-actions .address-delete:hover{background:var(--danger-soft);color:var(--danger);border-color:#e7b9bf}
 .address-help{margin:8px 0 0;color:var(--text-3);font-size:12px;line-height:16px}
-.product-picker{min-width:220px}
+.product-picker{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;font-weight:500;cursor:pointer;transition:background-color 150ms var(--ease),border-color 150ms var(--ease)}
+.product-picker:hover{background:var(--sunken);border-color:#a9b4c4}
+.product-picker:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.product-picker svg{width:16px;height:16px;color:var(--text-3)}
+.product-picker-panel{width:min(380px,calc(100vw - 32px))!important;padding:0!important;border-color:var(--line)!important;border-radius:12px!important;box-shadow:var(--shadow-float)!important;overflow:hidden}
+.product-picker-panel [data-slot=command-input-wrapper]{height:44px;padding:0 12px}
+.product-picker-panel [data-slot=command-input]{font-size:14px;border:0}
+.product-picker-panel [data-slot=command-input]:focus{box-shadow:none}
+.product-picker-panel [data-slot=command-list]{max-height:320px;padding:4px}
+.product-picker-panel [data-slot=command-item]{justify-content:space-between;gap:12px;padding:8px;border-radius:8px;cursor:pointer}
+.product-picker-panel [data-slot=command-item][data-selected=true]{background:var(--raised)}
+.product-picker-panel [data-slot=command-empty]{padding:24px 12px;color:var(--text-3);font-size:13px}
+.product-option{display:flex;flex-direction:column;min-width:0}
+.product-option b{font-weight:500;color:var(--text)}
+.product-option small{overflow:hidden;color:var(--text-3);font-size:12px;line-height:16px;text-overflow:ellipsis;white-space:nowrap}
+.product-option-price{flex:none;color:var(--text-2);font-size:13px}
 .line-list{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}
 .line-card{padding:16px;background:var(--sunken);border:1px solid var(--line);border-radius:12px;transition:border-color 150ms var(--ease)}
 .line-card:hover{border-color:var(--line-strong)}
@@ -236,7 +251,9 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand);cursor:poi
 .history-table th>button svg{color:var(--text-3)}
 .history-table th[aria-sort=ascending]>button,.history-table th[aria-sort=descending]>button{color:var(--text)}
 .history-table th[aria-sort=ascending]>button svg,.history-table th[aria-sort=descending]>button svg{color:var(--brand)}
-.history-table th:nth-child(5),.history-amount{text-align:right}
+.history-table th.history-amount-heading,.history-amount{text-align:right}
+.history-table td.history-po>span{display:block;max-width:200px;margin:0;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-table td.history-po>.history-po-none{color:var(--text-3)}
 .history-timezone{display:block;margin-top:4px;font-size:11px;font-weight:400;color:var(--text-3)}
 .history-select-cell{width:44px;padding-right:4px!important}
 .history-table tr[data-selected=true]{background:var(--brand-soft)}
