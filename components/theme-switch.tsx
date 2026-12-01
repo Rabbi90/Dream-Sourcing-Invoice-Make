@@ -1,12 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Moon, Sun, SunDim } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { isTheme, THEME_COOKIE, type Theme } from "@/lib/theme";
 
 const options = [
   { value: "day", label: "Day", icon: Sun },
-  { value: "dim", label: "Dim", icon: SunDim },
   { value: "dark", label: "Dark", icon: Moon },
 ] as const;
 const EVENT = "dream-theme-change";

@@ -30,19 +30,6 @@
   --accent:var(--raised);--accent-foreground:var(--text);--destructive:var(--danger);
   --border:var(--line-strong);--input:var(--line-strong);--ring:var(--brand-ink);--radius:10px;
 }
-/* Dim: soft slate, not a full dark theme. */
-:root[data-theme=dim]{
-  color-scheme:dark;
-  --page:#2b303a;--surface:#343a46;--sunken:#30363f;--raised:#3e4553;--pill:#4b5262;
-  --line:#454d5b;--line-strong:#565f6f;--line-hover:#6d7788;
-  --text:#eef0f4;--text-2:#c8cdd6;--text-3:#a2aab7;--text-disabled:#7a8291;
-  --brand:#3f6db5;--brand-hover:#4a79c2;--brand-ink:#a9c4f0;--brand-soft:#3a4963;--brand-soft-hover:#41526f;
-  --danger:#c03d49;--danger-ink:#f2a0a6;--danger-strong:#f6b8bd;--danger-soft:#4a3439;--danger-line:#6e4249;
-  --ok-bg:#2f4237;--ok-line:#3f5c49;--ok-ink:#a7dbb8;--warn-bg:#46412f;--warn-line:#6a5f3c;
-  --inverse:#eef0f4;--on-inverse:#1c2028;--on-inverse-2:#4b5363;
-  --overlay:rgb(43 48 58 / 88%);--focus-glow:rgb(169 196 240 / 22%);
-  --shadow-sm:0 1px 2px rgb(0 0 0 / 20%);--shadow-float:0 8px 24px rgb(0 0 0 / 30%);
-}
 /* Dark: full dark interface. The A4 document always stays white paper. */
 :root[data-theme=dark]{
   color-scheme:dark;
