@@ -106,12 +106,19 @@ export function MoneyReceiptDialog({ entry, onClose }: { entry: HistorySummary; 
   }
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="receipt-dialog">
+    <DialogContent className="receipt-dialog" style={{ width: "min(960px, calc(100vw - 32px))", maxWidth: "none", maxHeight: "calc(100vh - 32px)", overflowY: "auto" }}>
       <DialogHeader>
         <DialogTitle>Money receipt</DialogTitle>
         <DialogDescription>For bill <span className="figure">{entry.billNo}</span> · {entry.company}. Check the details, then download the receipt as a PDF.</DialogDescription>
       </DialogHeader>
-      <div className="receipt-preview">{ready ? <canvas ref={canvas} aria-label="Money receipt preview" role="img"/> : <p>{problem || "Loading the receipt template…"}</p>}</div>
+      {/* Sizing is inline as well as in CSS so the 3200px canvas can never render at full size. */}
+      <div className="receipt-preview" style={{ aspectRatio: `${L.width} / ${L.height}`, width: "100%", overflow: "hidden" }}>
+        {ready
+          ? <canvas ref={canvas} width={L.width * SCALE} height={L.height * SCALE} style={{ display: "block", width: "100%", height: "auto" }} aria-label="Money receipt preview" role="img"/>
+          : problem
+            ? <p className="receipt-loading" role="alert">{problem}</p>
+            : <div className="receipt-loading" role="status"><LoaderCircle className="animate-spin" aria-hidden="true"/> Preparing receipt preview…</div>}
+      </div>
       <div className="receipt-form">
         <label>Received from<Input value={fields.receivedFrom} maxLength={200} onChange={set("receivedFrom")}/></label>
         <label>Against the (PO / reference)<Input value={fields.against} maxLength={200} onChange={set("against")}/></label>
