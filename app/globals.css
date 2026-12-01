@@ -506,3 +506,20 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand-ink);cursor
 .signature-artwork .company-stamp{right:0;bottom:0;width:82px;height:70px;z-index:1}
 .signature-artwork .handwritten-signature{right:20px;bottom:16px;width:130px;height:46px;z-index:2}
 .paper-content.has-authorized-art .document-body{margin-bottom:98px}
+
+/* Money receipt dialog (Document history). The receipt itself is drawn on a canvas. */
+.receipt-dialog{width:min(960px,calc(100vw - 32px))!important;max-width:none!important;max-height:calc(100vh - 32px);overflow-y:auto;gap:16px!important;padding:24px!important;border-color:var(--line)!important;border-radius:16px!important}
+.receipt-preview{overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+.receipt-preview canvas{display:block;width:100%;height:auto}
+.receipt-preview p{margin:0;padding:48px 16px;color:#4b5565;font-size:14px;text-align:center}
+.receipt-form{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.receipt-sum{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--sunken)}
+.receipt-sum span{font-size:13px;font-weight:500;color:var(--text-2)}
+.receipt-sum p{margin:0;font-size:13px;color:var(--text-3)}
+.receipt-sum b{font-size:14px;font-weight:500;color:var(--text)}
+.receipt-message{margin:0!important}
+.history-receipt{white-space:nowrap}
+.history-table td.history-receipt>.history-po-none{display:inline;margin:0;font-size:13px;color:var(--text-3)}
+@media(max-width:650px){.receipt-form{grid-template-columns:1fr}.receipt-dialog{padding:16px!important}}
+.receipt-payment{display:flex;flex-direction:column;gap:8px;min-width:0}
+.receipt-payment select{width:100%}

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Download, FileText, LoaderCircle, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Download, FileText, LoaderCircle, Pencil, ReceiptText, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { AppBrand } from "@/components/app-brand";
 import { WorkspaceNavigation } from "@/components/workspace-navigation";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { MoneyReceiptDialog } from "@/components/money-receipt-dialog";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/client-api";
@@ -21,6 +22,7 @@ export function HistoryList({ history, csrfToken }: { history: HistoryPage; csrf
   const [downloading, setDownloading] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  const [receiptEntry, setReceiptEntry] = useState<HistoryPage["entries"][number] | null>(null);
   const [notice, setNotice] = useState("");
   const [undoIds, setUndoIds] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -118,6 +120,7 @@ export function HistoryList({ history, csrfToken }: { history: HistoryPage; csrf
           <th scope="col">PO / Reference</th>
           <th scope="col" aria-sort={sortDirection("oldest", "newest")}><button disabled={busy} onClick={() => sortColumn("oldest", "newest")}>Saved date {sortIcon("oldest", "newest")}</button><span className="history-timezone">Bangladesh · UTC+6</span></th>
           <th scope="col" className="history-amount-heading" aria-sort={sortDirection("amount-asc", "amount-desc")}><button disabled={busy} onClick={() => sortColumn("amount-asc", "amount-desc")}>Amount {sortIcon("amount-asc", "amount-desc")}</button></th>
+          <th scope="col">Money receipt</th>
           <th scope="col" className="history-action-heading">Actions</th>
         </tr></thead><tbody>{history.entries.map(entry => {
           const number = entry.docType === "challan" ? entry.challanNo : entry.billNo;
@@ -128,6 +131,7 @@ export function HistoryList({ history, csrfToken }: { history: HistoryPage; csrf
             <td className="history-po">{entry.po ? <span className="figure" title={entry.po}>{entry.po}</span> : <span className="history-po-none" aria-label="No PO or reference">—</span>}</td>
             <td><time dateTime={entry.createdAt}>{formatBangladeshTime(entry.createdAt).replace(" BST (UTC+6)", "")}</time>{entry.deletedAt && <span>Deleted {formatBangladeshTime(entry.deletedAt).replace(" BST (UTC+6)", "")}</span>}</td>
             <td className="history-amount">{entry.docType === "challan" ? <span title="Delivery challans do not show monetary totals">—</span> : <><strong className="figure">Tk {money(entry.total)}</strong><span>Includes VAT</span></>}</td>
+            <td className="history-receipt">{trash || entry.docType === "challan" ? <span className="history-po-none" title={trash ? "Restore the document to create a receipt" : "A delivery challan has no amount to receive"}>—</span> : <Button size="sm" variant="outline" disabled={busy} aria-label={`Money receipt for ${entry.billNo}`} onClick={() => setReceiptEntry(entry)}><ReceiptText size={14}/> Receipt</Button>}</td>
             <td><div className="history-actions">{trash ? <Button size="sm" variant="outline" disabled={busy} onClick={() => changeTrash([entry.id], true)}><RotateCcw size={14}/> Restore</Button> : <>
               <Button size="sm" variant="outline" title={`Download ${entry.filename}`} disabled={!!downloading || busy} onClick={() => download(entry.id, entry.filename)}>{downloading === entry.id ? <LoaderCircle size={14} className="animate-spin"/> : <Download size={14}/>} {downloading === entry.id ? "Downloading…" : "PDF"}</Button>
               <Button variant="outline" size="sm" asChild><Link href={`/?history=${entry.id}`} aria-label={`Edit ${number}`} title="Edit a copy"><Pencil size={14}/><span className="history-edit-label">Edit</span></Link></Button>
@@ -143,6 +147,7 @@ export function HistoryList({ history, csrfToken }: { history: HistoryPage; csrf
       </>}
       {trash && <p className="history-trash-note">Documents in Trash are kept for recovery. Restore a document to edit or download it again.</p>}
     </section>
+    {receiptEntry && <MoneyReceiptDialog key={receiptEntry.id} entry={receiptEntry} onClose={() => setReceiptEntry(null)}/>}
     <AlertDialog open={deleteIds.length > 0} onOpenChange={open => { if (!open && !changing) setDeleteIds([]); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Move {deleteIds.length === 1 ? "this document" : `${deleteIds.length} documents`} to Trash?</AlertDialogTitle><AlertDialogDescription>The saved PDF and editable details will leave your document list. You can restore them from Trash.</AlertDialogDescription></AlertDialogHeader>{dialogError && <p role="alert" className="auth-error">{dialogError}</p>}<AlertDialogFooter><AlertDialogCancel disabled={changing}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={changing} onClick={() => changeTrash(deleteIds, false)}>{changing ? <LoaderCircle size={16} className="animate-spin"/> : <Trash2 size={16}/>} {changing ? "Moving…" : "Move to Trash"}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>;
 }
