@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LockKeyhole } from "lucide-react";
 import { apiRequest } from "@/lib/client-api";
 import { AppBrand } from "@/components/app-brand";
 
@@ -50,7 +49,7 @@ export function AuthForm({ mode, csrfToken, email: accountEmail }: { mode: Mode;
   }
 
   return <main className="auth-shell"><section className="auth-card">
-    <div className="auth-brand"><AppBrand compact/><LockKeyhole size={21}/></div>
+    <div className="auth-brand"><AppBrand compact/></div>
     <h1>{title}</h1>
     <p>{mode === "login" ? "Sign in to access your invoices, products and templates." : mode === "forgot" ? "Enter your account email to request a password-reset link." : mode === "reset" ? "Choose a new password with at least 12 characters." : `Signed in as ${accountEmail}. Changing your password signs out all sessions.`}</p>
     {error && <div className="auth-error" role="alert">{error}</div>}
