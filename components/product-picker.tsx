@@ -4,16 +4,15 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { money, type Product } from "@/lib/invoice-layout";
-
-// Every search word must appear in the product's name, code, brand or specification.
-const matches = (_value: string, search: string, keywords: string[] = []) => {
-  const haystack = keywords.join(" ").toLocaleLowerCase("en");
-  return search.toLocaleLowerCase("en").split(/\s+/).filter(Boolean).every(word => haystack.includes(word)) ? 1 : 0;
-};
+import { matchesProduct, money, type Product } from "@/lib/invoice-layout";
 
 export function ProductPicker({ products, onPick }: { products: Product[]; onPick: (product: Product) => void }) {
   const [open, setOpen] = useState(false);
+  // Same matching as the product database and invoice item search.
+  const matches = (value: string, search: string) => {
+    const product = products[Number(value.replace("product-", ""))];
+    return product && matchesProduct(product, search) ? 1 : 0;
+  };
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <button type="button" className="product-picker" aria-label="Add item from product database"><Plus aria-hidden="true"/> Add from database</button>
@@ -26,7 +25,6 @@ export function ProductPicker({ products, onPick }: { products: Product[]; onPic
           {products.map((product, index) => {
             const detail = [product.brand, product.specification, product.code].filter(Boolean).join(" · ");
             return <CommandItem key={product.id ?? index} value={`product-${index}`}
-              keywords={[product.name, product.code, product.brand, product.specification]}
               onSelect={() => { onPick(product); setOpen(false); }}>
               <span className="product-option"><b>{product.name}</b>{detail && <small>{detail}</small>}</span>
               <span className="product-option-price figure">Tk {money(product.price)}</span>

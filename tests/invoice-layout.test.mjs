@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { paginateRows, sortProducts } from '../lib/invoice-layout.ts';
+import { matchesProduct, paginateRows, productUnits, sortProducts } from '../lib/invoice-layout.ts';
 
 test('A–Z dropdown ignores spaces, hidden characters and case and keeps the selected product intact', () => {
   const products = [
@@ -65,4 +65,17 @@ test('final terms and totals move to another page without losing rows', () => {
     assert.ok(used + (index === pages.length - 1 ? 150 : 0) <= 400);
   });
   assert.throws(() => paginateRows(heights, 400, 450));
+});
+test('product search matches every word across name, code, brand, specification and unit', () => {
+  const item = { name: 'Paper Core 46mm', code: 'PC-46', brand: '', specification: 'Thickness 2.5mm for RFID', unit: 'PCS' };
+  assert.equal(matchesProduct(item, ''), true);
+  assert.equal(matchesProduct(item, '  core rfid '), true);
+  assert.equal(matchesProduct(item, 'PC-46'), true);
+  assert.equal(matchesProduct(item, 'pcs'), true);
+  assert.equal(matchesProduct(item, 'core biscuit'), false);
+  assert.equal(matchesProduct({ ...item, name: '\u200BTiffin Biscuit' }, 'tiffin'), true);
+});
+test('unit filter options group case and spacing variants and ignore blank units', () => {
+  assert.deepEqual(productUnits([{ unit: 'pcs' }, { unit: ' PCS ' }, { unit: 'kg' }, { unit: '' }, { unit: 'Box' }]),
+    [{ value: 'box', label: 'Box' }, { value: 'kg', label: 'kg' }, { value: 'pcs', label: 'pcs' }]);
 });

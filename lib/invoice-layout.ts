@@ -56,7 +56,24 @@ export function paginateRows(heights: number[], capacity: number, totalsHeight: 
   return pages;
 }
 
-export type ProductSort = "default" | "name-asc" | "name-desc" | "price-asc" | "price-desc";
+// Shared by the product database, the item picker and the invoice item list:
+// every search word must appear in one of the product's text fields.
+const searchText = (value: string) => value.normalize("NFKC").replace(/[​-‍⁠﻿]/g, "").toLocaleLowerCase("en");
+export function matchesProduct(product: Pick<Product, "name" | "code" | "brand" | "specification" | "unit">, query: string) {
+  const words = searchText(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = searchText([product.name, product.code, product.brand, product.specification, product.unit].join(" "));
+  return words.every(word => haystack.includes(word));
+}
+// Units are grouped case-insensitively ("PCS" and "pcs" are one option).
+export const unitKey = (unit: string) => unit.trim().toLocaleLowerCase("en");
+export function productUnits(products: Pick<Product, "unit">[]) {
+  const units = new Map<string, string>();
+  for (const { unit } of products) if (unitKey(unit) && !units.has(unitKey(unit))) units.set(unitKey(unit), unit.trim());
+  return Array.from(units, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));
+}
+
+export type ProductSort ="default" | "name-asc" | "name-desc" | "price-asc" | "price-desc";
 export function sortProducts(products: Product[], sort: ProductSort): Product[] {
   const sorted = [...products];
   if (sort === "default") return sorted;
