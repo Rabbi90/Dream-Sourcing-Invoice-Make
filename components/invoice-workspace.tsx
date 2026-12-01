@@ -8,6 +8,8 @@ import { documentSnapshotSchema } from "@/lib/document-schema";
 import { flushSync } from "react-dom";
 import type { ZodIssue } from "zod";
 import { ProductPicker } from "@/components/product-picker";
+import { QuickAdd } from "@/components/quick-add";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { TermsEditor } from "@/components/terms-editor";
 import { DocumentPages } from "@/components/document-pages";
 import { labels, matchesProduct, money, productUnits, sortProducts, unitKey, type ColumnKey, type Product, type Line, type Template, type ProductSort, type WidthKey } from "@/lib/invoice-layout";
@@ -52,6 +54,8 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
  const clearProductFilters=()=>{setProductQuery("");setProductUnit("")};
  // Searching the invoice items only narrows the editor list; preview and PDF keep every item.
  const [lineQuery,setLineQuery]=useState("");
+ // Clearing the item search keeps a newly added item visible in the editor.
+ const addProduct=(p:Product)=>{setLineQuery("");setLines(v=>[...v,line(p)])};
  const dropdownProducts=useMemo(()=>sortProducts(products,"name-asc"),[products]);
  const sortStorageKey=`${PRODUCT_SORT_KEY}:${session.email}`;
  const changeProductSort=(value:ProductSort)=>{
@@ -247,8 +251,8 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
   }catch(error){setNotice(error instanceof Error?`PDF generation failed: ${error.message}`:"PDF generation failed. Please try again.")}
   finally{generationLock.current=false;setGenerating(false)}
  }
- return <main className="min-h-screen bg-[#eef4f8] text-slate-900">
-  <header className="app-header no-print"><AppBrand onHome={()=>setActiveTab("create")}/><Button onClick={generatePdf} disabled={generating} className="ml-auto hover:bg-[var(--brand-hover)]"><FileDown/> {generating?"Generating…":"Generate PDF"}</Button><a className="account-link" href="/account">Account</a><Button variant="outline" onClick={logout}>Sign out</Button></header>
+ return <main className="min-h-screen bg-[var(--page)] text-[var(--text)]">
+  <header className="app-header no-print"><AppBrand onHome={()=>setActiveTab("create")}/><Button onClick={generatePdf} disabled={generating} className="ml-auto hover:bg-[var(--brand-hover)]"><FileDown/> {generating?"Generating…":"Generate PDF"}</Button><ThemeSwitch/><a className="account-link" href="/account">Account</a><Button variant="outline" onClick={logout}>Sign out</Button></header>
   {savedDocument&&<div className="workspace-links no-print"><span>Editing a copy saved {formatBangladeshTime(savedDocument.createdAt)}. Generate PDF to save a new version.</span><Link href="/">New document</Link></div>}
   {hasLegacy&&!legacyImported&&<div className="legacy-banner no-print"><span>Previous products and templates were found in this browser.</span><Button variant="outline" onClick={importLegacy} disabled={saving}>Import previous data</Button></div>}
   <Tabs value={activeTab} onValueChange={setActiveTab} className="workspace" inert={generating}>
@@ -264,7 +268,8 @@ export default function Home({initialCatalog,presetProducts:defaultProducts,init
       <p className="address-help">Choose a saved address to edit it, or create a new one.</p>
      </div>
      <div className="field-grid two"><label>Company<Input value={company} onChange={e=>setCompany(e.target.value)}/></label><label>Contact person & phone<Input value={contact} onChange={e=>setContact(e.target.value)}/></label><label className="wide">Address<Textarea value={address} onChange={e=>setAddress(e.target.value)} rows={2}/></label></div>
-     <div className="section-head"><div><span>03</span><h2>Items</h2></div><ProductPicker products={dropdownProducts} onPick={p=>{setLineQuery("");setLines(v=>[...v,line(p)])}}/></div>
+     <div className="section-head"><div><span>03</span><h2>Items</h2></div></div>
+     <div className="item-add"><QuickAdd products={dropdownProducts} onPick={addProduct}/><ProductPicker products={dropdownProducts} onPick={addProduct}/></div>
      {(lines.length>1||lineQuery)&&<div className="line-search"><div className="search-field"><Search aria-hidden="true"/><Input type="search" aria-label="Search items on this invoice" placeholder="Search items on this invoice" value={lineQuery} onChange={e=>setLineQuery(e.target.value)}/></div>{lineQuery.trim()&&<span className="filter-count">{lines.filter(l=>matchesProduct(l,lineQuery)).length} of {lines.length}</span>}</div>}
      {lineQuery.trim()&&!lines.some(l=>matchesProduct(l,lineQuery))&&<p className="filter-empty">No items on this invoice match “{lineQuery.trim()}”. <button type="button" className="filter-clear" onClick={()=>setLineQuery("")}>Clear search</button></p>}
      <div className="line-list">{lines.map((l,i)=>matchesProduct(l,lineQuery)&&<div className="line-card" key={l.rowId}><div className="line-title"><b>Item {i+1}</b><button aria-label="Remove item" onClick={()=>setLines(v=>v.filter(x=>x.rowId!==l.rowId))}><Trash2/></button></div><div className="field-grid two">

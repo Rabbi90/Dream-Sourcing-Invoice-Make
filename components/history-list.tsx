@@ -6,6 +6,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Download, FileText, LoaderCircle, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { AppBrand } from "@/components/app-brand";
 import { WorkspaceNavigation } from "@/components/workspace-navigation";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/client-api";
@@ -89,7 +90,7 @@ export function HistoryList({ history, csrfToken }: { history: HistoryPage; csrf
     .filter(page => page >= 1 && page <= history.totalPages).sort((a, b) => a - b);
 
   return <main className="history-shell">
-    <header className="app-header"><AppBrand/><Link className="account-link ml-auto" href="/account">Account</Link></header>
+    <header className="app-header"><AppBrand/><ThemeSwitch className="ml-auto"/><Link className="account-link" href="/account">Account</Link></header>
     <div className="history-navigation"><WorkspaceNavigation history/></div>
     <section className="history-panel history-advanced" aria-busy={pending}>
       <div className="history-heading"><div><h2>Document history</h2><p>Find a bill, download its original PDF, or pick up where you left off.</p></div><Button asChild><Link href="/"><FileText size={16}/> Create document</Link></Button></div>
