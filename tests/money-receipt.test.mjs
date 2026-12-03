@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amountWithWords, dateDigits, numberInWords, receiptAmount } from '../lib/money-receipt.ts';
+import { amountWithWords, dateDigits, numberInWords, receiptAmount, roundTaka, validAdjustment } from '../lib/money-receipt.ts';
 
-test('the default 3% is added to the document amount and rounded to paisa', () => {
-  assert.deepEqual(receiptAmount(19620, 3), { extra: 588.6, total: 20208.6 });
-  assert.deepEqual(receiptAmount(19620, 0), { extra: 0, total: 19620 });
-  assert.deepEqual(receiptAmount(5.45, 7.5), { extra: 0.41, total: 5.86 });
+test('the default deducts 3% and the total is always whole taka', () => {
+  assert.deepEqual(receiptAmount(19620, 'deduct', 3), { exact: 19031.4, change: -588.6, total: 19031 });
+  assert.deepEqual(receiptAmount(19620, 'add', 3), { exact: 20208.6, change: 588.6, total: 20209 });
+  assert.deepEqual(receiptAmount(20000, 'multiply', 1.05), { exact: 21000, change: 1000, total: 21000 });
+  assert.deepEqual(receiptAmount(1150, 'divide', 1.15), { exact: 1000, change: -150, total: 1000 });
+  assert.equal(receiptAmount(19620, 'deduct', 0).total, 19620);
+});
+test('rounding is half up: .50 and above goes up, below .50 goes down', () => {
+  assert.equal(roundTaka(19031.4), 19031);
+  assert.equal(roundTaka(19031.49), 19031);
+  assert.equal(roundTaka(19031.5), 19032);
+  assert.equal(roundTaka(19031.6), 19032);
+  assert.equal(roundTaka(0.5), 1);
+  assert.equal(roundTaka(1.005 * 1000 - 1004.5), 1);
+  assert.equal(receiptAmount(1001, 'deduct', 50).total, 501);
+});
+test('adjustment values are checked for each operation', () => {
+  assert.equal(validAdjustment('deduct', 3), true);
+  assert.equal(validAdjustment('add', 101), false);
+  assert.equal(validAdjustment('multiply', 0), false);
+  assert.equal(validAdjustment('divide', 1.15), true);
+  assert.equal(validAdjustment('divide', NaN), false);
 });
 test('amounts are written in words with the Bangladeshi lakh and crore system', () => {
   assert.equal(numberInWords(1), 'One');

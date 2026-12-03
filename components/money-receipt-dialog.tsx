@@ -6,14 +6,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { bangladeshDate, type HistorySummary } from "@/lib/document-history";
-import { A4_MM, amountWithWords, dateDigits, DEFAULT_RECEIPT_RATE, PAYMENT_METHODS, paymentText, receiptAmount, receiptLayout as L, takaFigure, type PaymentMethod } from "@/lib/money-receipt";
+import { A4_MM, amountWithWords, dateDigits, DEFAULT_RECEIPT_ADJUSTMENT, PAYMENT_METHODS, paymentText, RECEIPT_OPERATIONS, receiptAmount, receiptLayout as L, takaFigure, validAdjustment, type PaymentMethod, type ReceiptOperation } from "@/lib/money-receipt";
 
 // The preview and the PDF are the same canvas, drawn at twice the pad's resolution.
 const SCALE = 2;
 const INK = "#111827";
 const FONT = '"IBM Plex Sans Arabic", Arial, sans-serif';
 type Assets = { pad: HTMLImageElement; signature: HTMLImageElement };
-type Fields = { receivedFrom: string; rate: string; payment: PaymentMethod | ""; paymentOther: string; against: string; date: string; serial: string };
+type Fields = { receivedFrom: string; operation: ReceiptOperation; rate: string; payment: PaymentMethod | ""; paymentOther: string; against: string; date: string; serial: string };
 
 let assets: Promise<Assets> | null = null;
 function loadImage(src: string) {
@@ -73,12 +73,18 @@ export function MoneyReceiptDialog({ entry, onClose }: { entry: HistorySummary; 
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [fields, setFields] = useState<Fields>({
-    receivedFrom: entry.company, rate: String(DEFAULT_RECEIPT_RATE), payment: "", paymentOther: "",
+    receivedFrom: entry.company, operation: DEFAULT_RECEIPT_ADJUSTMENT.operation, rate: String(DEFAULT_RECEIPT_ADJUSTMENT.value), payment: "", paymentOther: "",
     against: entry.po?.trim() || `Bill No. ${entry.billNo}`, date: bangladeshDate(), serial: entry.billNo,
   });
   const rate = Number(fields.rate);
-  const validRate = fields.rate.trim() !== "" && Number.isFinite(rate) && rate >= 0 && rate <= 100;
-  const { extra, total } = receiptAmount(entry.total, validRate ? rate : 0);
+  const op = RECEIPT_OPERATIONS[fields.operation];
+  const validRate = fields.rate.trim() !== "" && validAdjustment(fields.operation, rate);
+  // While the value is being typed, an invalid entry leaves the amount unchanged.
+  const { exact, change, total } = receiptAmount(entry.total, fields.operation, validRate ? rate : op.percent ? 0 : 1);
+  const shownValue = validRate ? rate : op.percent ? 0 : 1;
+  const breakdown = op.percent
+    ? `Tk ${takaFigure(entry.total)} ${op.symbol} ${shownValue}% (Tk ${takaFigure(Math.abs(change))}) = Tk ${takaFigure(exact)}`
+    : `Tk ${takaFigure(entry.total)} ${op.symbol} ${shownValue} = Tk ${takaFigure(exact)}`;
   const sumText = amountWithWords(total);
   const set = (key: keyof Fields) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setStatus(""); if (ready) setProblem(""); setFields(current => ({ ...current, [key]: event.target.value })); };
 
@@ -88,7 +94,7 @@ export function MoneyReceiptDialog({ entry, onClose }: { entry: HistorySummary; 
   async function download() {
     if (!ready || !canvas.current || saving) return;
     if (!fields.receivedFrom.trim()) { setProblem("Enter who the money was received from."); return; }
-    if (!validRate) { setProblem("Enter a VAT / extra charge from 0 to 100%."); return; }
+    if (!validRate) { setProblem(op.percent ? "Enter a VAT / extra charge from 0 to 100%." : "Enter a number above 0 (up to 1,000) to multiply or divide by."); return; }
     if (!fields.payment) { setProblem("Choose how it was paid: Cash, Cheque or Other."); return; }
     if (!paymentText(fields.payment, fields.paymentOther)) { setProblem("Enter how it was paid in the Other box."); return; }
     if (!dateDigits(fields.date)) { setProblem("Enter the receipt date."); return; }
@@ -106,15 +112,15 @@ export function MoneyReceiptDialog({ entry, onClose }: { entry: HistorySummary; 
   }
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="receipt-dialog" style={{ width: "min(960px, calc(100vw - 32px))", maxWidth: "none", maxHeight: "calc(100vh - 32px)", overflowY: "auto" }}>
+    <DialogContent className="receipt-dialog" style={{ display: "flex", flexDirection: "column", width: "min(960px, calc(100vw - 32px))", maxWidth: "none", maxHeight: "calc(100vh - 32px)", overflowY: "auto" }}>
       <DialogHeader>
         <DialogTitle>Money receipt</DialogTitle>
         <DialogDescription>For bill <span className="figure">{entry.billNo}</span> · {entry.company}. Check the details, then download the receipt as a PDF.</DialogDescription>
       </DialogHeader>
       {/* Sizing is inline as well as in CSS so the 3200px canvas can never render at full size. */}
-      <div className="receipt-preview" style={{ aspectRatio: `${L.width} / ${L.height}`, width: "100%", overflow: "hidden" }}>
+      <div className="receipt-preview" style={{ aspectRatio: `${L.width} / ${L.height}`, width: "100%", flexShrink: 0, minHeight: "min-content" }}>
         {ready
-          ? <canvas ref={canvas} width={L.width * SCALE} height={L.height * SCALE} style={{ display: "block", width: "100%", height: "auto" }} aria-label="Money receipt preview" role="img"/>
+          ? <canvas ref={canvas} width={L.width * SCALE} height={L.height * SCALE} style={{ display: "block", width: "100%", height: "auto", borderRadius: 7 }} aria-label="Money receipt preview" role="img"/>
           : problem
             ? <p className="receipt-loading" role="alert">{problem}</p>
             : <div className="receipt-loading" role="status"><LoaderCircle className="animate-spin" aria-hidden="true"/> Preparing receipt preview…</div>}
@@ -122,7 +128,14 @@ export function MoneyReceiptDialog({ entry, onClose }: { entry: HistorySummary; 
       <div className="receipt-form">
         <label>Received from<Input value={fields.receivedFrom} maxLength={200} onChange={set("receivedFrom")}/></label>
         <label>Against the (PO / reference)<Input value={fields.against} maxLength={200} onChange={set("against")}/></label>
-        <label>VAT / extra charge (%)<Input type="number" min={0} max={100} step="any" value={fields.rate} onChange={set("rate")}/></label>
+        <div className="receipt-adjustment">
+          <span id="receipt-adjustment-label">VAT / extra charge</span>
+          <div role="group" aria-labelledby="receipt-adjustment-label">
+            <select aria-label="Operation" value={fields.operation} onChange={set("operation")}>{(Object.keys(RECEIPT_OPERATIONS) as ReceiptOperation[]).map(key => <option key={key} value={key}>{RECEIPT_OPERATIONS[key].label}</option>)}</select>
+            <Input aria-label={op.percent ? "Percentage" : "Number"} type="number" min={0} max={op.percent ? 100 : 1000} step="any" value={fields.rate} onChange={set("rate")}/>
+            {op.percent && <span aria-hidden="true">%</span>}
+          </div>
+        </div>
         <div className="receipt-payment">
           <label>By cash / cheque<select value={fields.payment} onChange={set("payment")}><option value="" disabled>Choose</option>{PAYMENT_METHODS.map(method => <option key={method} value={method}>{method}</option>)}</select></label>
           {fields.payment === "Other" && <Input aria-label="Other payment method" autoFocus value={fields.paymentOther} maxLength={120} placeholder="Bank transfer, bKash, cheque no. and bank" onChange={set("paymentOther")}/>}
@@ -131,7 +144,7 @@ export function MoneyReceiptDialog({ entry, onClose }: { entry: HistorySummary; 
         <label>SL No.<Input className="figure" value={fields.serial} maxLength={40} onChange={set("serial")}/></label>
         <div className="receipt-sum">
           <span>The sum of taka</span>
-          <p className="figure">Tk {takaFigure(entry.total)} + {validRate ? rate : 0}% (Tk {takaFigure(extra)}) = Tk {takaFigure(total)}</p>
+          <p className="figure">{breakdown}{exact !== total && <> → rounded to Tk {takaFigure(total)}</>}</p>
           <b>{sumText}</b>
         </div>
       </div>

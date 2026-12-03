@@ -1,15 +1,40 @@
 // Money receipt: amount maths, amount in words and the field layout on the pad.
 
-export const DEFAULT_RECEIPT_RATE = 3;
 export const PAYMENT_METHODS = ["Cash", "Cheque", "Other"] as const;
 export type PaymentMethod = typeof PAYMENT_METHODS[number];
 /** Text written on the "by Cash/Cheque" line: the method, or the typed text for Other. */
 export const paymentText = (method: PaymentMethod | "", other: string) => method === "Other" ? other.trim() : method;
 
-/** Document amount plus the extra VAT/charge percentage, rounded to paisa. */
-export function receiptAmount(base: number, ratePercent: number) {
-  const extra = Math.round(base * ratePercent) / 100;
-  return { extra, total: Math.round((base + extra) * 100) / 100 };
+/** How the VAT / extra charge changes the document amount. Default: deduct 3%. */
+export const RECEIPT_OPERATIONS = {
+  deduct: { symbol: "−", label: "− Deduct %", percent: true },
+  add: { symbol: "+", label: "+ Add %", percent: true },
+  multiply: { symbol: "×", label: "× Multiply by", percent: false },
+  divide: { symbol: "÷", label: "÷ Divide by", percent: false },
+} as const;
+export type ReceiptOperation = keyof typeof RECEIPT_OPERATIONS;
+export const DEFAULT_RECEIPT_ADJUSTMENT = { operation: "deduct" as ReceiptOperation, value: 3 };
+
+/** Whole taka, half up: .50 and above rounds up, below .50 rounds down. Paisa are fixed first so 19,031.5 never becomes 19,031.4999. */
+export function roundTaka(amount: number) {
+  const paisa = Math.round(amount * 100);
+  return Math.floor((paisa + 50) / 100);
+}
+
+/** Valid values: 0–100 for percentages, above 0 (up to 1000) for multiply and divide. */
+export function validAdjustment(operation: ReceiptOperation, value: number) {
+  if (!Number.isFinite(value)) return false;
+  return RECEIPT_OPERATIONS[operation].percent ? value >= 0 && value <= 100 : value > 0 && value <= 1000;
+}
+
+/** Applies the operation to the document amount; the total is always whole taka. */
+export function receiptAmount(base: number, operation: ReceiptOperation, value: number) {
+  const exact = operation === "deduct" ? base - base * value / 100
+    : operation === "add" ? base + base * value / 100
+    : operation === "multiply" ? base * value
+    : base / value;
+  const change = Math.round((exact - base) * 100) / 100;
+  return { exact: Math.round(exact * 100) / 100, change, total: Math.max(0, roundTaka(exact)) };
 }
 
 const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",

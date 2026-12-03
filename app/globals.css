@@ -509,7 +509,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand-ink);cursor
 
 /* Money receipt dialog (Document history). The receipt itself is drawn on a canvas. */
 .receipt-dialog{width:min(960px,calc(100vw - 32px))!important;max-width:none!important;max-height:calc(100vh - 32px);overflow-y:auto;gap:16px!important;padding:24px!important;border-color:var(--line)!important;border-radius:16px!important}
-.receipt-preview{overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+.receipt-preview{border:1px solid var(--line);border-radius:8px;background:#fff}
 .receipt-preview canvas{display:block;width:100%;height:auto}
 .receipt-loading{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;margin:0;padding:16px;color:#4b5565;font-size:14px;text-align:center}
 .receipt-loading svg{width:18px;height:18px;color:#173f7a}
@@ -524,3 +524,10 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand-ink);cursor
 @media(max-width:650px){.receipt-form{grid-template-columns:1fr}.receipt-dialog{padding:16px!important}}
 .receipt-payment{display:flex;flex-direction:column;gap:8px;min-width:0}
 .receipt-payment select{width:100%}
+.receipt-adjustment{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;font-weight:500;color:var(--text-2)}
+.receipt-adjustment>div{display:flex;align-items:center;gap:8px}
+.receipt-adjustment select{flex:0 0 auto;min-width:148px}
+.receipt-adjustment input{flex:1;min-width:0}
+.receipt-adjustment>div>span{color:var(--text-3);font-size:14px}
+/* The dialog is a column that scrolls; its sections keep their full height. */
+.receipt-dialog>*{flex-shrink:0}
